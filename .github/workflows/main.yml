@@ -6,7 +6,7 @@ name: misp
 # events but only for the 2.4 and develop branches
 on:
   push:
-    branches: [ 'feature/log-retention-3.0', '2.5', '3.0', develop, '2.4', '2.4-develop', misp-stix, taxii, ondemandcorr, attribute_filter_pipeline, crud_refactor, templating, mps-ldapauth-revamp]
+    branches: [ 'feature/log-retention-3.0', 'test/log-retention-qualification-3.0', '2.5', '3.0', develop, '2.4', '2.4-develop', misp-stix, taxii, ondemandcorr, attribute_filter_pipeline, crud_refactor, templating, mps-ldapauth-revamp]
   pull_request:
     branches: [ '2.5', '3.0', develop, '2.4', '2.4-develop', misp-stix]
 
@@ -428,6 +428,9 @@ jobs:
           sudo python3 -m supervisor.supervisord -c /etc/supervisord.conf
           sudo python3 -m supervisor.supervisorctl -c /etc/supervisord.conf start all
           sudo python3 -m supervisor.supervisorctl -c /etc/supervisord.conf status
+
+      - name: Qualify scheduled audit log retention
+        run: bash tests/test_log_retention_scheduler.sh
 
       # ~7M of the 7.5M warninglist entries; no test uses these lists
       - name: Drop the largest warninglists

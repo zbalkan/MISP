@@ -2,7 +2,7 @@ name: Log retention
 
 on:
   push:
-    branches: ['feature/log-retention-3.0', '3.0']
+    branches: ['feature/log-retention-3.0', 'test/log-retention-qualification-3.0', '3.0']
   pull_request:
     branches: ['3.0']
 
@@ -73,6 +73,7 @@ jobs:
           if [[ "$DATABASE_IMAGE" == mariadb:* ]]; then schema=INSTALL/MARIADB.sql; fi
           docker exec -i "$DATABASE_CONTAINER" mysql -uretention -pretention-test retention_test < "$schema"
           php tests/test_log_retention_upgrade.php
+          php tests/test_log_retention_scale.php
 
   postgresql:
     runs-on: ubuntu-24.04
@@ -130,3 +131,4 @@ jobs:
           mkdir -p app/tmp/cache/{persistent,models,views} app/tmp/logs
           docker exec -i "$DATABASE_CONTAINER" psql -U retention -d retention_test -v ON_ERROR_STOP=1 < INSTALL/POSTGRESQL.sql
           php tests/test_log_retention_upgrade.php
+          php tests/test_log_retention_scale.php
