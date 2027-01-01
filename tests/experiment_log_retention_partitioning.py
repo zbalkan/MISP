@@ -253,6 +253,11 @@ def drop_partitions(conn, table, entries, detach=False):
         execute(conn, 'DROP TABLE ' + ','.join(child_name(table, name) for name, _, _ in entries))
         return 'detach-concurrently' if detach else 'drop-table'
     names = ','.join(ident(name) for name, _, _ in entries)
+    if ENGINE == 'mariadb':
+        # MariaDB 10.11 rejects mixing the ALTER options with DROP PARTITION.
+        # Use the native range-partition operation, and measure its observed locks.
+        execute(conn, f'ALTER TABLE {ident(table)} DROP PARTITION {names}')
+        return 'mariadb-native-drop'
     # Put DDL options before the partition list; a comma after a partition
     # name is parsed as another partition identifier by these engines.
     statement = f'ALTER TABLE {ident(table)} ALGORITHM=INPLACE, DROP PARTITION {names}'
@@ -267,9 +272,6 @@ def drop_partitions(conn, table, entries, detach=False):
                 return 'inplace-default-lock'
             except Exception as fallback:
                 e = fallback
-        if ENGINE == 'mariadb' and re.search(r'ALGORITHM=INPLACE', str(e), re.I):
-            execute(conn, f'ALTER TABLE {ident(table)} DROP PARTITION {names}')
-            return 'mariadb-native-default'
         raise
 
 
