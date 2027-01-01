@@ -1,0 +1,69 @@
+name: Retention queue API experiment
+
+on:
+  push:
+    branches: ['test/log-retention-enqueue-once']
+
+permissions:
+  contents: read
+
+jobs:
+  queue-api:
+    runs-on: ubuntu-24.04
+    services:
+      database:
+        image: mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: retention-root
+          MYSQL_DATABASE: retention_test
+          MYSQL_USER: retention
+          MYSQL_PASSWORD: retention-test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pretention-root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+      redis:
+        image: redis:7.4
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, xml, redis
+          coverage: none
+      - name: Characterise the real Job API
+        env:
+          MISP_RETENTION_QUEUE_EXPERIMENT: '1'
+          MISP_RETENTION_UPGRADE_TEST: '1'
+          MISP_RETENTION_UPGRADE_DB_DRIVER: mysql
+          MISP_RETENTION_UPGRADE_DB_PORT: ${{ job.services.database.ports[3306] }}
+          DATABASE_CONTAINER: ${{ job.services.database.id }}
+          PROBE_REDIS_PORT: ${{ job.services.redis.ports[6379] }}
+        run: |
+          git submodule update --init app/Lib/cakephp
+          composer install --working-dir=app --no-dev --no-progress --no-interaction
+          for name in bootstrap core config; do
+            cp "app/Config/${name}.default.php" "app/Config/${name}.php"
+          done
+          cp tests/retention_upgrade_database.php app/Config/database.php
+          mkdir -p app/tmp/cache/{persistent,models,views} app/tmp/logs
+          php tests/modify_config.php modify '{"SimpleBackgroundJobs":{"redis_host":"127.0.0.1","redis_port":'"${PROBE_REDIS_PORT}"',"redis_namespace":"retention_queue_probe"}}' > /dev/null
+          docker exec -i "$DATABASE_CONTAINER" mariadb -uretention -pretention-test retention_test < INSTALL/MARIADB.sql
+          php tests/experiment_log_retention_enqueue_once.php | tee /tmp/retention-queue-api.txt
+          grep -q '^OBSERVED:' /tmp/retention-queue-api.txt
+      - name: Upload experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retention-queue-api
+          path: /tmp/retention-queue-api.txt
