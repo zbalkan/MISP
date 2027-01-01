@@ -41,7 +41,7 @@ jobs:
           python-version: '3.12'
       - name: Install experimental database client
         run: python -m pip install 'PyMySQL[rsa]==1.1.1'
-      - name: Measure retention candidates
+      - name: Measure partition scaling and contention
         env:
           BENCH_DISPOSABLE: '1'
           BENCH_ENGINE: ${{ matrix.engine }}
@@ -49,7 +49,7 @@ jobs:
           BENCH_CONTAINER: ${{ job.services.database.id }}
           BENCH_ROWS_PER_DAY: '4000'
           BENCH_TRIALS: '3'
-        run: python tests/experiment_log_retention_partitioning.py
+        run: python tests/experiment_log_retention_contention.py
       - name: Upload measurements
         uses: actions/upload-artifact@v4
         if: always()
@@ -81,14 +81,14 @@ jobs:
           python-version: '3.12'
       - name: Install experimental database client
         run: python -m pip install 'psycopg[binary]==3.2.3'
-      - name: Measure retention candidates
+      - name: Measure partition scaling and contention
         env:
           BENCH_DISPOSABLE: '1'
           BENCH_ENGINE: postgresql
           BENCH_PORT: ${{ job.services.database.ports[5432] }}
           BENCH_ROWS_PER_DAY: '4000'
           BENCH_TRIALS: '3'
-        run: python tests/experiment_log_retention_partitioning.py
+        run: python tests/experiment_log_retention_contention.py
       - name: Upload measurements
         uses: actions/upload-artifact@v4
         if: always()
