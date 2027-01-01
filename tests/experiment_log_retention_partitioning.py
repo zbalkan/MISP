@@ -253,9 +253,11 @@ def drop_partitions(conn, table, entries, detach=False):
         execute(conn, 'DROP TABLE ' + ','.join(child_name(table, name) for name, _, _ in entries))
         return 'detach-concurrently' if detach else 'drop-table'
     names = ','.join(ident(name) for name, _, _ in entries)
-    statement = f'ALTER TABLE {ident(table)} DROP PARTITION {names}, ALGORITHM=INPLACE'
+    # Put DDL options before the partition list; a comma after a partition
+    # name is parsed as another partition identifier by these engines.
+    statement = f'ALTER TABLE {ident(table)} ALGORITHM=INPLACE, DROP PARTITION {names}'
     try:
-        execute(conn, statement + ', LOCK=NONE')
+        execute(conn, f'ALTER TABLE {ident(table)} ALGORITHM=INPLACE, LOCK=NONE, DROP PARTITION {names}')
         return 'inplace-lock-none'
     except Exception as e:
         # Characterise unsupported DDL options, not arbitrary execution failures.
